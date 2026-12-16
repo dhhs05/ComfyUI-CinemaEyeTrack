@@ -1,0 +1,14 @@
+[project]
+name = "comfyui-cinema-eyetrack"
+description = "AusBoss-styled studio eye tracking, hybrid 3D gaze estimation, VAE-legible driving video renderer, reference eye retargeter, interactive gaze keyframe editor, and closed-loop faceswap eye critic for ComfyUI."
+version = "1.1.0"
+license = { file = "LICENSE" }
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/dhhs05/ComfyUI-CinemaEyeTrack"
+
+[tool.comfy]
+PublisherId = "dhhs05"
+DisplayName = "Cinema Eye & Gaze Track Suite"
+Icon = ""
