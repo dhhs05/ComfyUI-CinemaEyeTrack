@@ -30,7 +30,7 @@ import torch
 from PIL import Image
 
 from .engine_facepoints import apply_facepoints_refinement, get_facepoints_status
-from .engine_l2cs import get_l2cs_status, predict_l2cs_gaze
+from .engine_l2cs import get_l2cs_status, offload_l2cs_to_cpu, predict_l2cs_gaze, unload_l2cs
 from .engine_mediapipe import (
     AngleKalman2D,
     detect_face_landmarks,
@@ -62,11 +62,13 @@ except Exception:
 logger = logging.getLogger("CinemaEyeTrack.Nodes")
 
 # ---------------------------------------------------------------------------
-# Shared In-Memory Session Cache (LRU capped to protect system RAM)
+# Shared In-Memory Session Cache (Single-Keyed Byte-Bounded LRU)
 # ---------------------------------------------------------------------------
 _CACHE_LOCK = threading.Lock()
 _EYE_TRACK_CACHE: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
-_MAX_CACHED_SESSIONS = 6
+_SESSION_TO_NODE: Dict[str, str] = {}
+_MAX_CACHED_SESSIONS = 3
+_MAX_CACHE_BYTES = 1536 * 1024 * 1024  # 1.5 GiB soft cap across cached uint8 clips
 _REFRESH_NONCE: Dict[str, int] = {}
 
 ENGINE_MODES = [
@@ -94,52 +96,138 @@ def _safe_id(raw: Any) -> str:
     return cleaned or "default"
 
 
-def _put_session_cache(key: str, entry: Dict[str, Any]) -> None:
+def _estimate_session_bytes(entry: Optional[Dict[str, Any]]) -> int:
+    if not isinstance(entry, dict):
+        return 0
+    total = 0
+    for k in ("frames_u8", "ref_u8_batch", "gen_u8_batch"):
+        v = entry.get(k)
+        if isinstance(v, np.ndarray):
+            total += int(v.nbytes)
+    return total
+
+
+def _put_session_cache(key: str, entry: Dict[str, Any], session_alias: Optional[str] = None) -> None:
     with _CACHE_LOCK:
         _EYE_TRACK_CACHE[key] = entry
         _EYE_TRACK_CACHE.move_to_end(key)
+        if session_alias:
+            _SESSION_TO_NODE[str(session_alias)] = key
         while len(_EYE_TRACK_CACHE) > _MAX_CACHED_SESSIONS:
-            _EYE_TRACK_CACHE.popitem(last=False)
+            evicted_k, _ = _EYE_TRACK_CACHE.popitem(last=False)
+            for sk in [s for s, nk in _SESSION_TO_NODE.items() if nk == evicted_k]:
+                _SESSION_TO_NODE.pop(sk, None)
+        while len(_EYE_TRACK_CACHE) > 1:
+            total_b = sum(_estimate_session_bytes(v) for v in _EYE_TRACK_CACHE.values())
+            if total_b <= _MAX_CACHE_BYTES:
+                break
+            evicted_k, _ = _EYE_TRACK_CACHE.popitem(last=False)
+            for sk in [s for s, nk in _SESSION_TO_NODE.items() if nk == evicted_k]:
+                _SESSION_TO_NODE.pop(sk, None)
 
 
 def _get_session_cache(key: str) -> Optional[Dict[str, Any]]:
     with _CACHE_LOCK:
-        val = _EYE_TRACK_CACHE.get(key)
+        actual = key if key in _EYE_TRACK_CACHE else _SESSION_TO_NODE.get(key)
+        if actual is None:
+            return None
+        val = _EYE_TRACK_CACHE.get(actual)
         if val is not None:
-            _EYE_TRACK_CACHE.move_to_end(key)
+            _EYE_TRACK_CACHE.move_to_end(actual)
         return val
 
 
+def _clear_session_cache() -> int:
+    with _CACHE_LOCK:
+        cnt = len(_EYE_TRACK_CACHE)
+        _EYE_TRACK_CACHE.clear()
+        _SESSION_TO_NODE.clear()
+    return cnt
+
+
+def _resolve_active_output_slots(unique_id: Any, prompt: Any, wired_outputs: str, num_slots: int) -> set:
+    """Resolve active downstream output slots from ComfyUI's PROMPT graph or JS-synced wired_outputs."""
+    all_slots = set(range(num_slots))
+    if isinstance(prompt, dict) and len(prompt) > 0 and unique_id is not None:
+        uid_str = str(unique_id)
+        found = set()
+        for node_def in prompt.values():
+            if not isinstance(node_def, dict):
+                continue
+            ins = node_def.get("inputs")
+            if not isinstance(ins, dict):
+                continue
+            for val in ins.values():
+                if isinstance(val, (list, tuple)) and len(val) >= 2 and str(val[0]) == uid_str:
+                    try:
+                        slot = int(val[1])
+                    except (TypeError, ValueError):
+                        continue
+                    if 0 <= slot < num_slots:
+                        found.add(slot)
+        return found
+    s = str(wired_outputs or "").strip().lower()
+    if not s or s == "all":
+        return all_slots
+    if s == "none":
+        return set()
+    parsed = set()
+    for tok in re.split(r"[\s,;]+", s):
+        if not tok:
+            continue
+        try:
+            idx = int(tok)
+        except ValueError:
+            continue
+        if 0 <= idx < num_slots:
+            parsed.add(idx)
+    return parsed
+
+
 def _tensor_to_u8_batch(img_tensor: torch.Tensor) -> np.ndarray:
-    """Convert ComfyUI IMAGE tensor [B, H, W, C] float32 in [0,1] -> [B, H, W, 3] uint8."""
-    arr = img_tensor.detach().cpu().numpy()
-    if arr.ndim == 3:
-        arr = arr[None, ...]
-    if arr.shape[-1] > 3:
-        arr = arr[..., :3]
-    elif arr.shape[-1] == 1:
-        arr = np.repeat(arr, 3, axis=-1)
-    return np.clip(np.round(arr * 255.0), 0, 255).astype(np.uint8)
+    """Convert ComfyUI IMAGE tensor [B, H, W, C] float32 in [0,1] -> [B, H, W, 3] uint8
+    frame-by-frame into a pre-allocated buffer (eliminates 4x full-clip float32 RAM spike)."""
+    t_ten = img_tensor.detach()
+    if t_ten.ndim == 3:
+        t_ten = t_ten.unsqueeze(0)
+    b, h, w, c = int(t_ten.shape[0]), int(t_ten.shape[1]), int(t_ten.shape[2]), int(t_ten.shape[3])
+    out = np.empty((b, h, w, 3), dtype=np.uint8)
+    for ti in range(b):
+        fr = t_ten[ti].cpu().numpy()
+        if c > 3:
+            fr = fr[..., :3]
+        elif c == 1:
+            fr = np.repeat(fr, 3, axis=-1)
+        out[ti] = np.clip(np.rint(fr * 255.0), 0.0, 255.0).astype(np.uint8)
+    return out
 
 
 def _u8_batch_to_tensor(batch_u8: List[np.ndarray]) -> torch.Tensor:
-    stacked = np.stack(batch_u8, axis=0).astype(np.float32) / 255.0
-    return torch.from_numpy(np.ascontiguousarray(stacked))
+    b = len(batch_u8)
+    h, w, c = batch_u8[0].shape
+    out = np.empty((b, h, w, c), dtype=np.float32)
+    for ti, fr in enumerate(batch_u8):
+        out[ti] = fr.astype(np.float32) / 255.0
+    return torch.from_numpy(out)
 
 
 def _mask_batch_to_tensor(masks_f32: List[np.ndarray]) -> torch.Tensor:
-    stacked = np.stack(masks_f32, axis=0).astype(np.float32)
-    return torch.from_numpy(np.ascontiguousarray(np.clip(stacked, 0.0, 1.0)))
+    b = len(masks_f32)
+    h, w = masks_f32[0].shape
+    out = np.empty((b, h, w), dtype=np.float32)
+    for ti, m in enumerate(masks_f32):
+        np.clip(m, 0.0, 1.0, out=out[ti])
+    return torch.from_numpy(out)
 
 
 def _extract_mask_frame(mask_tensor: Optional[torch.Tensor], idx: int) -> Optional[np.ndarray]:
     if mask_tensor is None:
         return None
-    arr = mask_tensor.detach().cpu().numpy()
-    if arr.ndim == 2:
-        return arr.astype(np.float32)
-    if arr.ndim == 3:
-        return arr[min(idx, arr.shape[0] - 1)].astype(np.float32)
+    if mask_tensor.ndim == 2:
+        return mask_tensor.detach().cpu().numpy().astype(np.float32, copy=False)
+    if mask_tensor.ndim == 3:
+        ti = max(0, min(int(idx), int(mask_tensor.shape[0]) - 1))
+        return mask_tensor[ti].detach().cpu().numpy().astype(np.float32, copy=False)
     return None
 
 
@@ -587,6 +675,10 @@ def track_video_sequence(
         "warnings": license_warnings,
     }
 
+    # Auto-offload L2CS-Net GPU weights back to CPU RAM once sequence tracking completes (0 MB idle VRAM)
+    if use_l2cs:
+        offload_l2cs_to_cpu()
+
     return {
         "session_id": str(uuid.uuid4())[:12],
         "frames": raw_frames,
@@ -1011,11 +1103,20 @@ class CinemaEyeGazeTracker:
                 "face_mask": ("MASK", {
                     "tooltip": "Optional face or subject mask to constrain MediaPipe detection to the hero performer in crowded frames.",
                 }),
+                "wired_outputs": ("STRING", {
+                    "default": "",
+                    "tooltip": "Internal auto-synced active output slots used to skip rendering unwired heavy video outputs.",
+                }),
             },
             "hidden": {
                 "unique_id": "UNIQUE_ID",
+                "prompt": "PROMPT",
             },
         }
+
+    @classmethod
+    def IS_CHANGED(cls, wired_outputs="", **kwargs):
+        return str(wired_outputs or "")
 
     def track(
         self,
@@ -1037,8 +1138,17 @@ class CinemaEyeGazeTracker:
         silhouette_gap_fill: bool = True,
         reference_face: Optional[torch.Tensor] = None,
         face_mask: Optional[torch.Tensor] = None,
+        wired_outputs: str = "",
         unique_id: Any = None,
+        prompt: Any = None,
     ):
+        active_slots = _resolve_active_output_slots(unique_id, prompt, wired_outputs, 8)
+        need_h3 = 0 in active_slots
+        need_retarget = 1 in active_slots
+        need_eye_mask = 2 in active_slots
+        need_peri_mask = 3 in active_slots
+        need_debug = 7 in active_slots
+
         frames_u8 = _tensor_to_u8_batch(driving_images)
         t_len, h, w = int(frames_u8.shape[0]), int(frames_u8.shape[1]), int(frames_u8.shape[2])
 
@@ -1079,31 +1189,37 @@ class CinemaEyeGazeTracker:
                 )
                 ref_tracks.append(r_seq["frames"][0] if r_seq["frames"] else None)
 
-        h3_list: List[np.ndarray] = []
-        retarget_list: List[np.ndarray] = []
-        eye_masks: List[np.ndarray] = []
-        peri_masks: List[np.ndarray] = []
-        debug_list: List[np.ndarray] = []
+        has_ref = (ref_u8_batch is not None and len(ref_tracks) > 0)
+        h3_arr = np.empty((t_len, h, w, 3), dtype=np.float32) if need_h3 else None
+        eye_arr = np.empty((t_len, h, w), dtype=np.float32) if need_eye_mask else None
+        peri_arr = np.empty((t_len, h, w), dtype=np.float32) if need_peri_mask else None
+        dbg_arr = np.empty((t_len, h, w, 3), dtype=np.float32) if need_debug else None
+        ret_arr = None
+        if need_retarget and has_ref:
+            rh, rw = int(ref_u8_batch.shape[1]), int(ref_u8_batch.shape[2])
+            ret_arr = np.empty((t_len, rh, rw, 3), dtype=np.float32)
 
         frames_data = track_bundle["frames"]
         for ti in range(t_len):
             f = frames_data[ti]
-            h3_list.append(render_h3_eye_driving(f, h, w, preset=render_preset, vae_patch_scale=vae_patch_scale))
-            em, pm = build_eye_and_periocular_masks(f, h, w, expand_px=mask_expand_px, feather_px=mask_feather_px)
-            eye_masks.append(em)
-            peri_masks.append(pm)
-            debug_list.append(render_debug_overlay(frames_u8[ti], f, ti))
-
-            if ref_u8_batch is not None and len(ref_tracks) > 0:
+            if h3_arr is not None:
+                h3_arr[ti] = render_h3_eye_driving(f, h, w, preset=render_preset, vae_patch_scale=vae_patch_scale).astype(np.float32) / 255.0
+            if eye_arr is not None or peri_arr is not None:
+                em, pm = build_eye_and_periocular_masks(f, h, w, expand_px=mask_expand_px, feather_px=mask_feather_px)
+                if eye_arr is not None:
+                    np.clip(em, 0.0, 1.0, out=eye_arr[ti])
+                if peri_arr is not None:
+                    np.clip(pm, 0.0, 1.0, out=peri_arr[ti])
+            if dbg_arr is not None:
+                dbg_arr[ti] = render_debug_overlay(frames_u8[ti], f, ti).astype(np.float32) / 255.0
+            if ret_arr is not None:
                 ri = min(ti, ref_u8_batch.shape[0] - 1)
-                retarget_list.append(retarget_reference_eyes(ref_u8_batch[ri], ref_tracks[ri], f, retarget_mode=retarget_mode))
-            else:
-                retarget_list.append(frames_u8[ti].copy())
+                ret_arr[ti] = retarget_reference_eyes(ref_u8_batch[ri], ref_tracks[ri], f, retarget_mode=retarget_mode).astype(np.float32) / 255.0
 
         prompt_str = build_eye_expression_prompt(frames_data)
         telemetry_str = json.dumps(track_bundle["summary"], indent=2)
 
-        # Store session in shared cache for live JS preview & downstream Node 2
+        # Store session once in single-keyed byte-bounded cache (with session_id alias — no duplicate slot!)
         nid = _safe_id(unique_id or track_bundle["session_id"])
         cache_entry = {
             "node_id": nid,
@@ -1121,22 +1237,34 @@ class CinemaEyeGazeTracker:
             "prompt": prompt_str,
             "updated_at": time.time(),
         }
-        _put_session_cache(nid, cache_entry)
-        _put_session_cache(track_bundle["session_id"], cache_entry)
+        _put_session_cache(nid, cache_entry, session_alias=track_bundle["session_id"])
 
         # Attach reference data onto track_bundle so Node 2 has instant access even without re-wiring ref
         track_bundle["ref_tracks"] = ref_tracks
         track_bundle["prompt"] = prompt_str
 
+        stub_img = torch.zeros((1, 1, 1, 3), dtype=torch.float32)
+        stub_mask = torch.zeros((1, 1, 1), dtype=torch.float32)
+        if need_retarget:
+            if ret_arr is not None:
+                ret_t = torch.from_numpy(ret_arr)
+            else:
+                # Zero-copy passthrough when no reference_face is connected
+                ret_t = driving_images[..., :3].detach().float().cpu()
+                if ret_t.ndim == 3:
+                    ret_t = ret_t.unsqueeze(0)
+        else:
+            ret_t = stub_img
+
         return (
-            _u8_batch_to_tensor(h3_list),
-            _u8_batch_to_tensor(retarget_list),
-            _mask_batch_to_tensor(eye_masks),
-            _mask_batch_to_tensor(peri_masks),
+            torch.from_numpy(h3_arr) if h3_arr is not None else stub_img,
+            ret_t,
+            torch.from_numpy(eye_arr) if eye_arr is not None else stub_mask,
+            torch.from_numpy(peri_arr) if peri_arr is not None else stub_mask,
             prompt_str,
             track_bundle,
             telemetry_str,
-            _u8_batch_to_tensor(debug_list),
+            torch.from_numpy(dbg_arr) if dbg_arr is not None else stub_img,
         )
 
 
@@ -1190,9 +1318,9 @@ class CinemaEyeGazeEditorAndCritic:
     )
 
     @classmethod
-    def IS_CHANGED(cls, unique_id=None, **kwargs):
+    def IS_CHANGED(cls, unique_id=None, wired_outputs="", **kwargs):
         nid = _safe_id(unique_id or "0")
-        return f"{nid}:{_REFRESH_NONCE.get(nid, 0)}"
+        return f"{nid}:{_REFRESH_NONCE.get(nid, 0)}:{str(wired_outputs or '')}"
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -1256,9 +1384,14 @@ class CinemaEyeGazeEditorAndCritic:
                 "generated_images": ("IMAGE", {
                     "tooltip": "Optional faceswap output video from MiniMax H3 / FLUX Klein / Qwen 2.1 for Closed-Loop Swap Critic auditing.",
                 }),
+                "wired_outputs": ("STRING", {
+                    "default": "",
+                    "tooltip": "Internal auto-synced active output slots used to skip rendering unwired heavy video outputs.",
+                }),
             },
             "hidden": {
                 "unique_id": "UNIQUE_ID",
+                "prompt": "PROMPT",
             },
         }
 
@@ -1279,8 +1412,18 @@ class CinemaEyeGazeEditorAndCritic:
         overrides_json: str,
         reference_face: Optional[torch.Tensor] = None,
         generated_images: Optional[torch.Tensor] = None,
+        wired_outputs: str = "",
         unique_id: Any = None,
+        prompt: Any = None,
     ):
+        active_slots = _resolve_active_output_slots(unique_id, prompt, wired_outputs, 8)
+        need_h3 = 0 in active_slots
+        need_retarget = 1 in active_slots
+        need_eye_mask = 2 in active_slots
+        need_peri_mask = 3 in active_slots
+        need_bad_mask = 6 in active_slots
+        need_critic_ov = 7 in active_slots
+
         frames_u8 = _tensor_to_u8_batch(driving_images)
         t_len, h, w = int(frames_u8.shape[0]), int(frames_u8.shape[1]), int(frames_u8.shape[2])
 
@@ -1365,35 +1508,42 @@ class CinemaEyeGazeEditorAndCritic:
         bad_set = set(int(i) for i in critic_report.get("bad_frames") or [])
         per_frame_critic = {int(e["frame_idx"]): e for e in critic_report.get("per_frame") or []}
 
-        h3_list: List[np.ndarray] = []
-        retarget_list: List[np.ndarray] = []
-        eye_masks: List[np.ndarray] = []
-        peri_masks: List[np.ndarray] = []
-        bad_masks: List[np.ndarray] = []
-        critic_overlays: List[np.ndarray] = []
+        n_ed = len(edited_frames)
+        has_ref = (ref_u8_batch is not None and len(ref_tracks) > 0)
+        h3_arr = np.empty((n_ed, h, w, 3), dtype=np.float32) if need_h3 else None
+        eye_arr = np.empty((n_ed, h, w), dtype=np.float32) if need_eye_mask else None
+        peri_arr = np.empty((n_ed, h, w), dtype=np.float32) if need_peri_mask else None
+        bad_arr = np.zeros((n_ed, h, w), dtype=np.float32) if need_bad_mask else None
+        critic_arr = np.empty((n_ed, h, w, 3), dtype=np.float32) if need_critic_ov else None
+        ret_arr = None
+        if need_retarget and has_ref:
+            rh, rw = int(ref_u8_batch.shape[1]), int(ref_u8_batch.shape[2])
+            ret_arr = np.empty((n_ed, rh, rw, 3), dtype=np.float32)
 
-        for ti in range(len(edited_frames)):
+        for ti in range(n_ed):
             ef = edited_frames[ti]
-            h3_list.append(render_h3_eye_driving(ef, h, w, preset=eff_preset, vae_patch_scale=vae_patch_scale))
-            em, pm = build_eye_and_periocular_masks(ef, h, w, expand_px=mask_expand, feather_px=mask_feather)
-            eye_masks.append(em)
-            peri_masks.append(pm)
+            if h3_arr is not None:
+                h3_arr[ti] = render_h3_eye_driving(ef, h, w, preset=eff_preset, vae_patch_scale=vae_patch_scale).astype(np.float32) / 255.0
 
-            if ti in bad_set:
-                bad_masks.append(pm.copy())
-            else:
-                bad_masks.append(np.zeros((h, w), dtype=np.float32))
+            need_masks_t = (eye_arr is not None) or (peri_arr is not None) or (bad_arr is not None and ti in bad_set)
+            if need_masks_t:
+                em, pm = build_eye_and_periocular_masks(ef, h, w, expand_px=mask_expand, feather_px=mask_feather)
+                if eye_arr is not None:
+                    np.clip(em, 0.0, 1.0, out=eye_arr[ti])
+                if peri_arr is not None:
+                    np.clip(pm, 0.0, 1.0, out=peri_arr[ti])
+                if bad_arr is not None and ti in bad_set:
+                    np.clip(pm, 0.0, 1.0, out=bad_arr[ti])
 
-            if ref_u8_batch is not None and len(ref_tracks) > 0:
+            if ret_arr is not None:
                 ri = min(ti, ref_u8_batch.shape[0] - 1)
-                retarget_list.append(retarget_reference_eyes(ref_u8_batch[ri], ref_tracks[ri], ef, retarget_mode=retarget_mode))
-            else:
-                retarget_list.append(frames_u8[ti].copy())
+                ret_arr[ti] = retarget_reference_eyes(ref_u8_batch[ri], ref_tracks[ri], ef, retarget_mode=retarget_mode).astype(np.float32) / 255.0
 
-            comp_f = gen_frames[ti] if (gen_frames is not None and ti < len(gen_frames)) else raw_frames[ti]
-            base_vis = gen_u8_batch[ti] if (gen_u8_batch is not None and ti < gen_u8_batch.shape[0]) else frames_u8[ti]
-            c_entry = per_frame_critic.get(ti, {"status": "PASS", "gaze_err_deg": 0.0, "blink_err": 0.0})
-            critic_overlays.append(render_critic_overlay(base_vis, ef, comp_f, c_entry, ti))
+            if critic_arr is not None:
+                comp_f = gen_frames[ti] if (gen_frames is not None and ti < len(gen_frames)) else raw_frames[ti]
+                base_vis = gen_u8_batch[ti] if (gen_u8_batch is not None and ti < gen_u8_batch.shape[0]) else frames_u8[ti]
+                c_entry = per_frame_critic.get(ti, {"status": "PASS", "gaze_err_deg": 0.0, "blink_err": 0.0})
+                critic_arr[ti] = render_critic_overlay(base_vis, ef, comp_f, c_entry, ti).astype(np.float32) / 255.0
 
         prompt_str = build_eye_expression_prompt(edited_frames)
         critic_json = json.dumps(critic_report, indent=2)
@@ -1424,15 +1574,29 @@ class CinemaEyeGazeEditorAndCritic:
             "updated_at": time.time(),
         })
 
+        stub_img = torch.zeros((1, 1, 1, 3), dtype=torch.float32)
+        stub_mask = torch.zeros((1, 1, 1), dtype=torch.float32)
+        if need_retarget:
+            if ret_arr is not None:
+                ret_t = torch.from_numpy(ret_arr)
+            else:
+                ret_t = driving_images[..., :3].detach().float().cpu()
+                if ret_t.ndim == 3:
+                    ret_t = ret_t.unsqueeze(0)
+                if ret_t.shape[0] > n_ed:
+                    ret_t = ret_t[:n_ed]
+        else:
+            ret_t = stub_img
+
         return (
-            _u8_batch_to_tensor(h3_list),
-            _u8_batch_to_tensor(retarget_list),
-            _mask_batch_to_tensor(eye_masks),
-            _mask_batch_to_tensor(peri_masks),
+            torch.from_numpy(h3_arr) if h3_arr is not None else stub_img,
+            ret_t,
+            torch.from_numpy(eye_arr) if eye_arr is not None else stub_mask,
+            torch.from_numpy(peri_arr) if peri_arr is not None else stub_mask,
             prompt_str,
             critic_json,
-            _mask_batch_to_tensor(bad_masks),
-            _u8_batch_to_tensor(critic_overlays),
+            torch.from_numpy(bad_arr) if bad_arr is not None else stub_mask,
+            torch.from_numpy(critic_arr) if critic_arr is not None else stub_img,
         )
 
 
@@ -1622,7 +1786,7 @@ def handle_preview_edit(payload: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
 
 
 def _register_routes() -> None:
-    if PromptServer is None or web is None:
+    if PromptServer is None or getattr(PromptServer, "instance", None) is None or web is None:
         return
     if getattr(PromptServer, "_cinema_eyetrack_routes_registered", False):
         return
@@ -1721,6 +1885,12 @@ def _register_routes() -> None:
         nid = _safe_id(payload.get("node_id", "0"))
         _REFRESH_NONCE[nid] = _REFRESH_NONCE.get(nid, 0) + 1
         return web.json_response({"ok": True, "node_id": nid, "nonce": _REFRESH_NONCE[nid]})
+
+    @routes.post("/cinema_eyetrack/clear_cache")
+    async def cet_clear_cache(request):
+        cleared = _clear_session_cache()
+        l2cs_unloaded = unload_l2cs()
+        return web.json_response({"ok": True, "cleared_sessions": cleared, "l2cs_unloaded": l2cs_unloaded})
 
 
 _register_routes()

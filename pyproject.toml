@@ -1,7 +1,7 @@
 [project]
 name = "comfyui-cinema-eyetrack"
-description = "AusBoss-styled studio eye tracking, hybrid 3D gaze estimation, VAE-legible driving video renderer, reference eye retargeter, interactive gaze keyframe editor, and closed-loop faceswap eye critic for ComfyUI."
-version = "1.1.0"
+description = "Void Carbon & Smoked Crimson (Nodes 2.0) studio eye tracking, hybrid 3D gaze estimation, VAE-legible driving video renderer, reference eye retargeter, interactive gaze keyframe editor, and closed-loop faceswap eye critic for ComfyUI."
+version = "1.2.2"
 license = { file = "LICENSE" }
 dependencies = []
 

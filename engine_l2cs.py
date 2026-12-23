@@ -106,12 +106,23 @@ _L2CS_LOCK = threading.Lock()
 _L2CS_MODEL: Optional[L2CSResNet] = None
 _L2CS_DEVICE: Optional[torch.device] = None
 _L2CS_IDX: Optional[torch.Tensor] = None
+_L2CS_ON_GPU: bool = False
 _L2CS_STATUS: str = "uninitialized"
 
 
-def _ensure_model() -> bool:
-    global _L2CS_MODEL, _L2CS_DEVICE, _L2CS_IDX, _L2CS_STATUS
+def _ensure_model(move_to_gpu: bool = True) -> bool:
+    global _L2CS_MODEL, _L2CS_DEVICE, _L2CS_IDX, _L2CS_ON_GPU, _L2CS_STATUS
     if _L2CS_MODEL is not None:
+        if move_to_gpu and not _L2CS_ON_GPU and torch.cuda.is_available():
+            try:
+                dev = torch.device("cuda")
+                _L2CS_MODEL.to(dev)
+                _L2CS_DEVICE = dev
+                _L2CS_IDX = torch.arange(NUM_BINS, dtype=torch.float32, device=dev)
+                _L2CS_ON_GPU = True
+                _L2CS_STATUS = "ready:cuda"
+            except Exception as exc:
+                logger.warning("[CinemaEyeTrack] L2CS move to CUDA failed (%s), staying on CPU", exc)
         return True
     if _L2CS_STATUS == "failed":
         return False
@@ -122,7 +133,7 @@ def _ensure_model() -> bool:
         return False
 
     try:
-        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        device = torch.device("cuda" if (move_to_gpu and torch.cuda.is_available()) else "cpu")
         model = L2CSResNet(torchvision.models.resnet.Bottleneck, [3, 4, 6, 3], NUM_BINS)
         state = torch.load(wpath, map_location="cpu", weights_only=False)
         if isinstance(state, nn.Module):
@@ -137,6 +148,7 @@ def _ensure_model() -> bool:
         _L2CS_MODEL = model
         _L2CS_DEVICE = device
         _L2CS_IDX = torch.arange(NUM_BINS, dtype=torch.float32, device=device)
+        _L2CS_ON_GPU = (device.type == "cuda")
         _L2CS_STATUS = f"ready:{device.type}"
         logger.info("[CinemaEyeTrack] L2CS-Net Gaze360 loaded on %s (%s)", device, wpath)
         return True
@@ -146,13 +158,62 @@ def _ensure_model() -> bool:
         return False
 
 
-def get_l2cs_status() -> Dict[str, Any]:
+def offload_l2cs_to_cpu() -> bool:
+    """Move L2CS-Net weights back to CPU RAM after tracking so 0 MB CUDA VRAM stays pinned idle."""
+    global _L2CS_DEVICE, _L2CS_IDX, _L2CS_ON_GPU, _L2CS_STATUS
     with _L2CS_LOCK:
-        ok = _ensure_model()
+        if _L2CS_MODEL is None or not _L2CS_ON_GPU:
+            return False
+        try:
+            cpu_dev = torch.device("cpu")
+            _L2CS_MODEL.to(cpu_dev)
+            _L2CS_DEVICE = cpu_dev
+            _L2CS_IDX = torch.arange(NUM_BINS, dtype=torch.float32, device=cpu_dev)
+            _L2CS_ON_GPU = False
+            _L2CS_STATUS = "ready:cpu_offloaded"
+        except Exception as exc:
+            logger.warning("[CinemaEyeTrack] L2CS CPU offload warning: %s", exc)
+            return False
+    try:
+        import sys
+        mm = sys.modules.get("comfy.model_management")
+        if mm is not None and hasattr(mm, "soft_empty_cache"):
+            mm.soft_empty_cache()
+    except Exception:
+        pass
+    if torch.cuda.is_available():
+        try:
+            torch.cuda.empty_cache()
+        except Exception:
+            pass
+    return True
+
+
+def unload_l2cs() -> bool:
+    """Fully release L2CS-Net from both VRAM and CPU RAM."""
+    global _L2CS_MODEL, _L2CS_DEVICE, _L2CS_IDX, _L2CS_ON_GPU, _L2CS_STATUS
+    with _L2CS_LOCK:
+        if _L2CS_MODEL is None:
+            return False
+        _L2CS_MODEL = None
+        _L2CS_DEVICE = None
+        _L2CS_IDX = None
+        _L2CS_ON_GPU = False
+        _L2CS_STATUS = "uninitialized"
+    if torch.cuda.is_available():
+        try:
+            torch.cuda.empty_cache()
+        except Exception:
+            pass
+    return True
+
+
+def get_l2cs_status() -> Dict[str, Any]:
+    wpath = resolve_l2cs_weights_path()
     return {
-        "available": ok,
-        "status": _L2CS_STATUS,
-        "weights_path": resolve_l2cs_weights_path(),
+        "available": wpath is not None,
+        "status": _L2CS_STATUS if _L2CS_MODEL is not None else ("weights_ready" if wpath else "missing_weights"),
+        "weights_path": wpath,
         "license": "MIT (Commercial-Safe)",
     }
 
@@ -184,7 +245,7 @@ def predict_l2cs_gaze(
         arr = (crop.astype(np.float32) / 255.0 - _MEAN) / _STD
         ten = torch.from_numpy(arr.transpose(2, 0, 1))[None, ...].to(_L2CS_DEVICE)
 
-        with torch.no_grad():
+        with torch.inference_mode():
             yaw_logits, pitch_logits = _L2CS_MODEL(ten)
             yaw_p = torch.softmax(yaw_logits, dim=1)
             pitch_p = torch.softmax(pitch_logits, dim=1)
