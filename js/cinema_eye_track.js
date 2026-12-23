@@ -5,22 +5,23 @@ const STYLE_ID = "cet-ausboss-eyetrack-style";
 const SCRUB_DEAD_ZONE = 3;
 
 const CSS = `
-/* ---------- AusBoss CinemaEyeTrack Node Cards ---------- */
+/* ---------- Void Carbon & Smoked Crimson CinemaEyeTrack Node Cards ---------- */
 .cet-root {
   box-sizing: border-box;
   width: 100%;
+  border-top: 1px solid #42222b;
   padding: 6px 2px 4px 2px;
   display: flex;
   flex-direction: column;
   gap: 7px;
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #e6f1f4;
+  color: #e8dfe2;
   user-select: none;
   -webkit-user-select: none;
 }
 .cet-card {
-  background: #0f1618;
-  border: 1px solid #22353b;
+  background: #0b0a0c;
+  border: 1px solid #291c20;
   border-radius: 8px;
   padding: 8px 9px;
   display: flex;
@@ -38,7 +39,7 @@ const CSS = `
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #7ea0aa;
+  color: #948389;
 }
 .cet-badge {
   font-size: 10px;
@@ -46,9 +47,9 @@ const CSS = `
   font-variant-numeric: tabular-nums;
   padding: 1.5px 7px;
   border-radius: 999px;
-  background: #14424d;
-  color: #5eead4;
-  border: 1px solid #226675;
+  background: #261419;
+  color: #d97b8b;
+  border: 1px solid #42222b;
   white-space: nowrap;
 }
 .cet-badge.warn {
@@ -68,9 +69,9 @@ const CSS = `
 }
 .cet-pill {
   flex: 1;
-  border: 1px solid #22353b;
-  background: #121c1f;
-  color: #8daeb8;
+  border: 1px solid #291c20;
+  background: #100f11;
+  color: #948389;
   font-size: 10.5px;
   font-weight: 600;
   padding: 5px 5px;
@@ -83,14 +84,14 @@ const CSS = `
   text-overflow: ellipsis;
 }
 .cet-pill:hover {
-  border-color: #2e6775;
-  color: #e6f1f4;
+  border-color: #42222b;
+  color: #e8dfe2;
 }
 .cet-pill.active {
-  background: #14424d;
-  border-color: #2dd4bf;
-  color: #ecfeff;
-  box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.25);
+  background: rgba(184, 83, 100, 0.20);
+  border-color: #b85364;
+  color: #faf4f5;
+  box-shadow: inset 0 0 0 1px rgba(184, 83, 100, 0.25);
 }
 .cet-pill.nc-active {
   background: #422a10;
@@ -113,9 +114,9 @@ const CSS = `
   align-items: center;
   justify-content: center;
   gap: 5px;
-  border: 1px solid #22353b;
-  background: #0a1012;
-  color: #708d96;
+  border: 1px solid #291c20;
+  background: #070608;
+  color: #827278;
   font-size: 10.5px;
   font-weight: 600;
   padding: 4px 7px;
@@ -128,23 +129,23 @@ const CSS = `
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #3a5259;
+  background: #362229;
 }
 .cet-chip.on {
-  background: #14424d;
-  border-color: #2dd4bf;
-  color: #ecfeff;
+  background: rgba(184, 83, 100, 0.20);
+  border-color: #b85364;
+  color: #faf4f5;
 }
 .cet-chip.on .dot {
-  background: #5eead4;
-  box-shadow: 0 0 6px #5eead4;
+  background: #d97b8b;
+  box-shadow: 0 0 6px #d97b8b;
 }
 .cet-scrub {
   position: relative;
   height: 23px;
   border-radius: 6px;
-  background: #0a1012;
-  border: 1px solid #1f3338;
+  background: #070608;
+  border: 1px solid #291c20;
   cursor: ew-resize;
   overflow: hidden;
   display: flex;
@@ -153,25 +154,25 @@ const CSS = `
   padding: 0 7px;
   transition: border-color 0.12s;
 }
-.cet-scrub:hover { border-color: #2b5966; }
-.cet-scrub.editing { cursor: text; border-color: #2dd4bf; }
+.cet-scrub:hover { border-color: #42222b; }
+.cet-scrub.editing { cursor: text; border-color: #b85364; }
 .cet-scrub-fill {
   position: absolute;
   left: 0; top: 0; bottom: 0;
-  background: linear-gradient(90deg, #14424d 0%, #1d6f7d 100%);
+  background: linear-gradient(90deg, #261419 0%, #42222b 100%);
   pointer-events: none;
 }
 .cet-scrub-edge {
   position: absolute;
   top: 2px; bottom: 2px; width: 2px;
-  background: #5eead4;
+  background: #d97b8b;
   border-radius: 2px;
   pointer-events: none;
 }
 .cet-scrub-txt {
   position: relative; z-index: 1;
   font-size: 10.5px; font-weight: 600;
-  color: #cfe4ea; pointer-events: none;
+  color: #e8dfe2; pointer-events: none;
 }
 .cet-scrub-num {
   position: relative; z-index: 1;
@@ -182,8 +183,8 @@ const CSS = `
 }
 .cet-num-input {
   position: relative; z-index: 2; width: 58px;
-  background: #081012; color: #5eead4;
-  border: 1px solid #2dd4bf; border-radius: 4px;
+  background: #070608; color: #d97b8b;
+  border: 1px solid #b85364; border-radius: 4px;
   font-size: 10.5px; font-weight: 700; padding: 1px 4px;
   outline: none; text-align: right;
   font-variant-numeric: tabular-nums;
@@ -192,33 +193,33 @@ const CSS = `
 .cet-drawer-head {
   display: flex; align-items: center; justify-content: space-between;
   gap: 8px; padding: 5px 8px;
-  background: #0f1618; border: 1px solid #22353b; border-radius: 7px;
-  cursor: pointer; color: #7ee8db;
+  background: #0b0a0c; border: 1px solid #291c20; border-radius: 7px;
+  cursor: pointer; color: #d97b8b;
   font-size: 10px; font-weight: 700;
   letter-spacing: 0.06em; text-transform: uppercase;
 }
-.cet-drawer-head:hover { border-color: #2dd4bf; }
+.cet-drawer-head:hover { border-color: #b85364; }
 .cet-drawer-body {
   display: flex; flex-direction: column; gap: 6px; padding-top: 4px;
 }
 .cet-drawer-body.hidden { display: none; }
 .cet-btn {
   height: 27px; padding: 0 10px;
-  background: #121c1f; color: #cfe4ea;
-  border: 1px solid #243b42; border-radius: 6px;
+  background: #100f11; color: #e8dfe2;
+  border: 1px solid #291c20; border-radius: 6px;
   font-size: 11px; font-weight: 600;
   cursor: pointer; white-space: nowrap; transition: all 0.12s;
 }
-.cet-btn:hover { border-color: #2dd4bf; color: #ffffff; background: #162a30; }
+.cet-btn:hover { border-color: #b85364; color: #ffffff; background: #291c20; }
 .cet-btn.primary {
-  background: #14424d; border-color: #2dd4bf; color: #ecfeff; font-weight: 700;
+  background: #261419; border-color: #b85364; color: #faf4f5; font-weight: 700;
 }
-.cet-btn.primary:hover { background: #1a5866; }
+.cet-btn.primary:hover { background: #381c24; }
 .cet-btn.danger { background: #36151c; border-color: #f87171; color: #fecaca; }
 .cet-btn.danger:hover { background: #4c1b24; }
 .cet-banner {
-  background: #0b1e22; border: 1px solid #1f5460; border-radius: 6px;
-  padding: 4px 6px 4px 8px; font-size: 10.5px; color: #7ee8db;
+  background: #261419; border: 1px solid #42222b; border-radius: 6px;
+  padding: 4px 6px 4px 8px; font-size: 10.5px; color: #d97b8b;
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
 }
 .cet-banner-txt {
@@ -227,22 +228,22 @@ const CSS = `
 }
 .cet-refresh-btn {
   flex-shrink: 0; height: 21px; padding: 0 7px; border-radius: 5px;
-  border: 1px solid #2dd4bf; background: #14424d; color: #ecfeff;
+  border: 1px solid #b85364; background: #261419; color: #faf4f5;
   font-size: 10px; font-weight: 700; cursor: pointer;
 }
-.cet-refresh-btn:hover { background: #1a5b6a; }
+.cet-refresh-btn:hover { background: #381c24; }
 .cet-preview-box {
   position: relative; width: 100%; height: 158px;
-  background: #070b0d; border: 1px solid #1f3338; border-radius: 7px;
+  background: #070608; border: 1px solid #291c20; border-radius: 7px;
   overflow: hidden; display: flex; align-items: center; justify-content: center;
   cursor: pointer;
 }
-.cet-preview-box:hover { border-color: #2dd4bf; }
+.cet-preview-box:hover { border-color: #b85364; }
 .cet-preview-box canvas { max-width: 100%; max-height: 100%; display: block; }
 .cet-preview-hint {
   position: absolute; bottom: 5px; right: 6px;
-  background: rgba(8, 16, 18, 0.82); border: 1px solid rgba(45, 212, 191, 0.4);
-  color: #9be8df; font-size: 9.5px; font-weight: 600;
+  background: rgba(11, 10, 12, 0.82); border: 1px solid rgba(184, 83, 100, 0.4);
+  color: #e5a3af; font-size: 9.5px; font-weight: 600;
   padding: 2px 6px; border-radius: 4px; pointer-events: none;
 }
 .cet-hero-row {
@@ -250,53 +251,53 @@ const CSS = `
 }
 .cet-svg-radar {
   width: 68px; height: 54px; flex-shrink: 0;
-  background: #081012; border: 1px solid #1f3338; border-radius: 6px;
+  background: #070608; border: 1px solid #291c20; border-radius: 6px;
   display: flex; align-items: center; justify-content: center;
 }
 .cet-gazepad {
   position: relative; width: 76px; height: 64px; flex-shrink: 0;
-  background: radial-gradient(circle at center, #0e2429 0%, #070d0f 75%);
-  border: 1px solid #22444d; border-radius: 7px; cursor: crosshair;
+  background: radial-gradient(circle at center, #261419 0%, #070608 75%);
+  border: 1px solid #291c20; border-radius: 7px; cursor: crosshair;
   overflow: hidden;
 }
-.cet-gazepad:hover { border-color: #2dd4bf; }
+.cet-gazepad:hover { border-color: #b85364; }
 .cet-gazepad-axis-h {
   position: absolute; left: 4px; right: 4px; top: 50%; height: 1px;
-  background: rgba(94, 234, 212, 0.22); pointer-events: none;
+  background: rgba(184, 83, 100, 0.22); pointer-events: none;
 }
 .cet-gazepad-axis-v {
   position: absolute; top: 4px; bottom: 4px; left: 50%; width: 1px;
-  background: rgba(94, 234, 212, 0.22); pointer-events: none;
+  background: rgba(184, 83, 100, 0.22); pointer-events: none;
 }
 .cet-gazepad-dot {
   position: absolute; width: 10px; height: 10px; border-radius: 50%;
-  background: #2dd4bf; border: 2px solid #ffffff;
-  box-shadow: 0 0 8px rgba(45, 212, 191, 0.85);
+  background: #b85364; border: 2px solid #ffffff;
+  box-shadow: 0 0 8px rgba(184, 83, 100, 0.85);
   transform: translate(-50%, -50%); pointer-events: none;
 }
 .cet-dim { opacity: 0.42; pointer-events: none; }
 
-/* ---------- Full-Screen AusBoss Gaze Editor & Swap Critic Modal ---------- */
+/* ---------- Full-Screen Gaze Editor & Swap Critic Modal ---------- */
 .cet-modal-bg {
   position: fixed; inset: 0; z-index: 99999;
-  background: #0a0f11; color: #e6f1f4;
+  background: #070608; color: #e8dfe2;
   display: flex; flex-direction: column;
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   user-select: none; -webkit-user-select: none;
 }
 .cet-m-top {
-  height: 46px; background: #10191c; border-bottom: 1px solid #22353b;
+  height: 46px; background: #100f11; border-bottom: 1px solid #42222b;
   padding: 0 12px; display: flex; align-items: center; justify-content: space-between;
   gap: 10px; flex-shrink: 0;
 }
 .cet-m-group { display: flex; align-items: center; gap: 6px; }
-.cet-m-title { font-size: 13px; font-weight: 700; color: #5eead4; letter-spacing: 0.02em; }
+.cet-m-title { font-size: 13px; font-weight: 700; color: #d97b8b; letter-spacing: 0.02em; }
 .cet-m-body {
   flex: 1; min-height: 0; display: flex; overflow: hidden;
 }
 .cet-m-stage {
   flex: 1; min-width: 0; position: relative;
-  background: #06090b; display: flex; align-items: center; justify-content: center;
+  background: #070608; display: flex; align-items: center; justify-content: center;
   overflow: hidden; cursor: crosshair;
 }
 .cet-m-stage canvas {
@@ -304,18 +305,18 @@ const CSS = `
 }
 .cet-m-hud {
   position: absolute; top: 10px; left: 12px;
-  background: rgba(10, 18, 21, 0.86); border: 1px solid #22444d;
+  background: rgba(11, 10, 12, 0.86); border: 1px solid #291c20;
   border-radius: 6px; padding: 5px 9px; font-size: 11px; font-weight: 600;
-  color: #cfe4ea; font-variant-numeric: tabular-nums; pointer-events: none;
+  color: #e8dfe2; font-variant-numeric: tabular-nums; pointer-events: none;
 }
 .cet-m-side {
-  width: 310px; flex-shrink: 0; background: #0d1417;
-  border-left: 1px solid #22353b; padding: 10px;
+  width: 310px; flex-shrink: 0; background: #0b0a0c;
+  border-left: 1px solid #291c20; padding: 10px;
   display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
 }
 .cet-m-prompt {
-  background: #070c0e; border: 1px solid #1d3137; border-radius: 6px;
-  padding: 6px 8px; font-size: 10.5px; line-height: 1.4; color: #a7cbd4;
+  background: #070608; border: 1px solid #291c20; border-radius: 6px;
+  padding: 6px 8px; font-size: 10.5px; line-height: 1.4; color: #b5a4aa;
   user-select: text; -webkit-user-select: text;
 }
 .cet-m-chips { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -326,13 +327,13 @@ const CSS = `
 }
 .cet-m-bad-chip:hover { background: #5a1d28; }
 .cet-m-timeline {
-  height: 104px; flex-shrink: 0; background: #0d1417;
-  border-top: 1px solid #22353b; padding: 6px 12px;
+  height: 104px; flex-shrink: 0; background: #0b0a0c;
+  border-top: 1px solid #291c20; padding: 6px 12px;
   display: flex; flex-direction: column; gap: 4px;
 }
 .cet-m-tl-canvas {
-  width: 100%; flex: 1; background: #070b0d;
-  border: 1px solid #1f3338; border-radius: 6px; cursor: ew-resize;
+  width: 100%; flex: 1; background: #070608;
+  border: 1px solid #291c20; border-radius: 6px; cursor: ew-resize;
 }
 `;
 
@@ -344,13 +345,74 @@ function ensureStyles() {
   document.head.appendChild(style);
 }
 
+function safeWidgets(node) {
+  return Array.isArray(node?.widgets) ? node.widgets : [];
+}
+
+function findWidget(node, name) {
+  return safeWidgets(node).find((item) => item && item.name === name) || null;
+}
+
+function getNodeBoundingSize(node, fallbackW = 385, fallbackH = 260) {
+  try {
+    if (typeof node?.getBounding === "function") {
+      const b = node.getBounding();
+      if (b && b.length >= 4 && Number.isFinite(b[2]) && b[2] > 0) {
+        return [b[2], b[3]];
+      }
+    }
+  } catch (_) {}
+  const w = Number(node?.size?.[0]);
+  const h = Number(node?.size?.[1]);
+  return [
+    Number.isFinite(w) && w > 0 ? w : fallbackW,
+    Number.isFinite(h) && h > 0 ? h : fallbackH,
+  ];
+}
+
+function removeAusBossWidget(node, widget) {
+  if (!node || !widget) return;
+  try {
+    if (typeof node.removeWidget === "function") {
+      node.removeWidget(widget);
+    }
+  } catch (_) {}
+}
+
+function mountAusBossDOMWidget(node, name, element, options = {}) {
+  const existing = findWidget(node, name);
+  if (existing) removeAusBossWidget(node, existing);
+  const opts = { serialize: false, hideOnZoom: false, ...options };
+  let domW = null;
+  if (typeof node.addDOMWidget === "function") {
+    domW = node.addDOMWidget(name, "custom", element, opts);
+  } else if (typeof node.addCustomWidget === "function") {
+    domW = node.addCustomWidget({
+      name,
+      type: "custom",
+      element,
+      serialize: false,
+      options: opts,
+      computeSize: (width) => [Math.max(360, width || 385), Number(opts.getMinHeight?.() || 240)],
+      draw: () => {},
+    });
+  }
+  if (domW) {
+    domW.serialize = false;
+    if (domW.options && typeof domW.options === "object") domW.options.serialize = false;
+  }
+  return domW;
+}
+
 function hideRealWidget(w) {
-  if (!w || w._cetHidden) return;
+  if (!w) return;
   w._cetHidden = true;
   w.hidden = true;
   w.computeSize = () => [0, -4];
   w.draw = () => {};
   if (w.inputEl) w.inputEl.style.display = "none";
+  if (w.element) w.element.style.display = "none";
+  if (w.options && typeof w.options === "object") w.options.hidden = true;
 }
 
 function widgetTooltip(node, name, widget = null) {
@@ -362,34 +424,74 @@ function widgetTooltip(node, name, widget = null) {
   return typeof text === "string" ? text : "";
 }
 
-function setWidgetValue(node, widget, val) {
+function setWidgetValue(node, widget, val, notifyGraph = true) {
   if (!widget) return;
   const prev = widget.value;
-  widget.value = val;
-  if (typeof widget.callback === "function") {
-    widget.callback(val, app.canvas, node, [0, 0], null);
+  if (node) node._cetInternalWidgetSet = true;
+  try {
+    let usedSetValue = false;
+    if (typeof widget.setValue === "function") {
+      try {
+        widget.setValue(val, { e: null, node, canvas: app.canvas });
+        usedSetValue = true;
+      } catch (_) {
+        try {
+          widget.setValue(val);
+          usedSetValue = true;
+        } catch (_) {}
+      }
+    }
+    if (!usedSetValue || widget.value !== val) {
+      widget.value = val;
+    }
+    if (!usedSetValue && typeof widget.callback === "function") {
+      try { widget.callback(val, app.canvas, node, [0, 0], null); } catch (_) {}
+    }
+    try { node?.onWidgetChanged?.(widget.name, val, prev, widget); } catch (_) {}
+  } finally {
+    if (node) node._cetInternalWidgetSet = false;
   }
-  node.onWidgetChanged?.(widget.name, val, prev, widget);
-  node.setDirtyCanvas(true, true);
-  app.graph?.setDirtyCanvas(true, true);
+  if (notifyGraph) {
+    try { node?.graph?.change?.(); } catch (_) {}
+    try { app.graph?.change?.(); } catch (_) {}
+  }
+  try { node?.setDirtyCanvas?.(true, true); } catch (_) {}
+  try { app.graph?.setDirtyCanvas?.(true, true); } catch (_) {}
+}
+
+function bindSubgraphWidgetSync(node, onExternalSync) {
+  if (!node || typeof onExternalSync !== "function") return;
+  for (const w of safeWidgets(node)) {
+    if (!w || w.name === "ausboss_eyetrack_panel" || w._cetN2SyncBound) continue;
+    w._cetN2SyncBound = true;
+    const origCb = w.callback;
+    w.callback = function (...args) {
+      const r = typeof origCb === "function" ? origCb.apply(this, args) : undefined;
+      if (!node._cetInternalWidgetSet) {
+        try { onExternalSync(); } catch (_) {}
+      }
+      return r;
+    };
+  }
 }
 
 function sanitizeWidgets(node, fallbacks) {
-  if (!node?.widgets) return;
+  const widgets = safeWidgets(node);
+  if (!widgets.length) return;
   for (const [name, fallback] of Object.entries(fallbacks)) {
-    const w = node.widgets.find((item) => item?.name === name);
+    const w = findWidget(node, name);
     if (!w) continue;
     const vals = typeof w.options?.values === "function" ? w.options.values(w) : w.options?.values;
     if (Array.isArray(vals)) {
-      if (!vals.includes(w.value)) w.value = fallback;
+      if (!vals.includes(w.value)) setWidgetValue(node, w, fallback, false);
     } else if (typeof fallback === "boolean") {
-      if (typeof w.value !== "boolean") w.value = fallback;
+      if (typeof w.value !== "boolean") setWidgetValue(node, w, fallback, false);
     } else if (typeof fallback === "number") {
       if (w.value === "" || w.value === null || w.value === undefined || !Number.isFinite(Number(w.value))) {
-        w.value = fallback;
+        setWidgetValue(node, w, fallback, false);
       }
     } else if (w.value === null || w.value === undefined) {
-      w.value = fallback;
+      setWidgetValue(node, w, fallback, false);
     }
   }
 }
@@ -605,13 +707,13 @@ function buildEyeRadarSVG() {
   };
 
   // Stylized bilateral eye orbits + irises + conjugate link bridge
-  const lOrbit = mk("path", { d: "M6 27 Q18 16 30 27 Q18 38 6 27 Z", fill: "#10282e", stroke: "#2dd4bf", "stroke-width": "1.6" });
-  const rOrbit = mk("path", { d: "M38 27 Q50 16 62 27 Q50 38 38 27 Z", fill: "#10282e", stroke: "#2dd4bf", "stroke-width": "1.6" });
-  const link = mk("line", { x1: "30", y1: "27", x2: "38", y2: "27", stroke: "#5eead4", "stroke-width": "1.2", "stroke-dasharray": "2 2" });
-  const lIris = mk("circle", { cx: "18", cy: "27", r: "5.2", fill: "#149e93", stroke: "#5eead4", "stroke-width": "1" });
-  const rIris = mk("circle", { cx: "50", cy: "27", r: "5.2", fill: "#149e93", stroke: "#5eead4", "stroke-width": "1" });
-  const lPupil = mk("circle", { cx: "18", cy: "27", r: "2.2", fill: "#050b0d" });
-  const rPupil = mk("circle", { cx: "50", cy: "27", r: "2.2", fill: "#050b0d" });
+  const lOrbit = mk("path", { d: "M6 27 Q18 16 30 27 Q18 38 6 27 Z", fill: "#261419", stroke: "#b85364", "stroke-width": "1.6" });
+  const rOrbit = mk("path", { d: "M38 27 Q50 16 62 27 Q50 38 38 27 Z", fill: "#261419", stroke: "#b85364", "stroke-width": "1.6" });
+  const link = mk("line", { x1: "30", y1: "27", x2: "38", y2: "27", stroke: "#d97b8b", "stroke-width": "1.2", "stroke-dasharray": "2 2" });
+  const lIris = mk("circle", { cx: "18", cy: "27", r: "5.2", fill: "#b85364", stroke: "#d97b8b", "stroke-width": "1" });
+  const rIris = mk("circle", { cx: "50", cy: "27", r: "5.2", fill: "#b85364", stroke: "#d97b8b", "stroke-width": "1" });
+  const lPupil = mk("circle", { cx: "18", cy: "27", r: "2.2", fill: "#070608" });
+  const rPupil = mk("circle", { cx: "50", cy: "27", r: "2.2", fill: "#070608" });
   const lGlint = mk("circle", { cx: "16.8", cy: "25.8", r: "0.9", fill: "#ffffff" });
   const rGlint = mk("circle", { cx: "48.8", cy: "25.8", r: "0.9", fill: "#ffffff" });
   svg.append(lOrbit, rOrbit, link, lIris, rIris, lPupil, rPupil, lGlint, rGlint);
@@ -624,11 +726,92 @@ function buildEyeRadarSVG() {
     lPupil.setAttribute("r", pr.toFixed(1));
     rPupil.setAttribute("r", pr.toFixed(1));
     link.setAttribute("opacity", conjugate ? "0.9" : "0.18");
-    const col = isNC ? "#f59e0b" : "#2dd4bf";
+    const col = isNC ? "#f59e0b" : "#b85364";
     lOrbit.setAttribute("stroke", col);
     rOrbit.setAttribute("stroke", col);
   };
   return { svg, update };
+}
+
+function computeActiveWiredOutputs(node) {
+  const outs = node?.outputs;
+  const graph = node?.graph || app?.graph;
+  if (!Array.isArray(outs) || !outs.length || !graph) return "";
+  const linksMap = graph.links || {};
+  const allNodes = graph._nodes || graph.nodes || [];
+  const getLink = (lid) => {
+    if (lid === null || lid === undefined) return null;
+    if (typeof linksMap.get === "function") return linksMap.get(lid) || null;
+    return linksMap[lid] || linksMap[String(lid)] || null;
+  };
+  const getNodeById = (nid) => {
+    if (typeof graph.getNodeById === "function") return graph.getNodeById(nid);
+    return allNodes.find((n) => String(n?.id) === String(nid)) || null;
+  };
+  const hasActiveConsumerFromNode = (startNode, visited) => {
+    if (!startNode) return false;
+    const key = String(startNode.id);
+    if (visited.has(key)) return false;
+    visited.add(key);
+    if (startNode.mode === 2) return false;
+    const nType = String(startNode.type || startNode.comfyClass || "");
+    if (nType === "SetNode") {
+      const varName = String(startNode.widgets?.[0]?.value ?? startNode.widgets_values?.[0] ?? "");
+      if (!varName) return true;
+      for (const cand of allNodes) {
+        if (!cand || cand.mode === 2) continue;
+        const cType = String(cand.type || cand.comfyClass || "");
+        if (cType !== "GetNode") continue;
+        const cVar = String(cand.widgets?.[0]?.value ?? cand.widgets_values?.[0] ?? "");
+        if (cVar !== varName) continue;
+        if (hasActiveConsumerFromOutputs(cand, visited)) return true;
+      }
+      return false;
+    }
+    if (nType === "Reroute" || nType === "RerouteNode" || startNode.mode === 4) {
+      return hasActiveConsumerFromOutputs(startNode, visited);
+    }
+    return true;
+  };
+  const hasActiveConsumerFromOutputs = (srcNode, visited) => {
+    const srcOuts = srcNode?.outputs;
+    if (!Array.isArray(srcOuts)) return false;
+    for (const o of srcOuts) {
+      const oLinks = o?.links;
+      if (!Array.isArray(oLinks) || !oLinks.length) continue;
+      for (const lid of oLinks) {
+        const lk = getLink(lid);
+        if (!lk) continue;
+        if (hasActiveConsumerFromNode(getNodeById(lk.target_id), visited)) return true;
+      }
+    }
+    return false;
+  };
+  const activeSlots = [];
+  for (let slotIdx = 0; slotIdx < outs.length; slotIdx++) {
+    const oLinks = outs[slotIdx]?.links;
+    if (!Array.isArray(oLinks) || !oLinks.length) continue;
+    const visited = new Set([String(node.id)]);
+    for (const lid of oLinks) {
+      const lk = getLink(lid);
+      if (!lk) continue;
+      if (hasActiveConsumerFromNode(getNodeById(lk.target_id), visited)) {
+        activeSlots.push(slotIdx);
+        break;
+      }
+    }
+  }
+  return activeSlots.length ? activeSlots.join(",") : "none";
+}
+
+function syncWiredOutputsWidget(node) {
+  const w = findWidget(node, "wired_outputs");
+  if (!w) return;
+  hideRealWidget(w);
+  const next = computeActiveWiredOutputs(node);
+  if (typeof next === "string" && w.value !== next) {
+    setWidgetValue(node, w, next, false);
+  }
 }
 
 function attachAusBossTheme(nodeType, buildPanelFn, defaultSize) {
@@ -636,30 +819,82 @@ function attachAusBossTheme(nodeType, buildPanelFn, defaultSize) {
   nodeType.prototype.onNodeCreated = function () {
     const res = origCreated?.apply(this, arguments);
     ensureStyles();
-    this.color = "#14424d";
-    this.bgcolor = "#161f21";
+    this.color = "#261419";
+    this.bgcolor = "#100f11";
 
     const { root, syncUI, minHeight } = buildPanelFn(this);
     this._cetSyncUI = syncUI;
 
-    this.addDOMWidget("ausboss_eyetrack_panel", "custom", root, {
-      serialize: false,
-      hideOnZoom: false,
+    const domW = mountAusBossDOMWidget(this, "ausboss_eyetrack_panel", root, {
       getMinHeight: () => minHeight,
     });
+    this._cetDomW = domW;
+    bindSubgraphWidgetSync(this, () => {
+      this._cetSyncUI?.();
+      this._cetAutoResize?.update(false);
+    });
+
+    // Live DOM-measured interactive auto-resize (Nodes 2.0 getBounding() safe)
+    const minW = Math.max(360, Number(defaultSize?.[0] || 385));
+    let lastAutoH = 0;
+    let autoRaf = 0;
+    const syncDomHeight = (force = false) => {
+      if (!root || !root.isConnected) return;
+      const measured = Math.ceil(root.scrollHeight || root.getBoundingClientRect().height || 0);
+      if (measured < 60) return;
+      if (!force && Math.abs(measured - lastAutoH) <= 2) return;
+      lastAutoH = measured;
+      const [boundW] = getNodeBoundingSize(this, minW, measured + 54);
+      const curW = Math.max(boundW, minW);
+      if (domW) domW.computeSize = (width) => [Math.max(minW, width || curW), measured + 8];
+      const slotsH = Math.max(this.inputs?.length || 0, this.outputs?.length || 0) * 20 + 36;
+      this.setSize([curW, Math.max(measured + 54, slotsH)]);
+      this.setDirtyCanvas?.(true, true);
+      app.graph?.setDirtyCanvas?.(true, true);
+      app.canvas?.setDirty?.(true, true);
+    };
+    const scheduleAutoH = (force = false) => {
+      if (autoRaf) cancelAnimationFrame(autoRaf);
+      autoRaf = requestAnimationFrame(() => { autoRaf = 0; syncDomHeight(force); });
+    };
+    const ro = new ResizeObserver(() => scheduleAutoH(false));
+    ro.observe(root);
+    this._cetAutoResize = { update: scheduleAutoH, disconnect: () => { if (autoRaf) cancelAnimationFrame(autoRaf); ro.disconnect(); } };
 
     syncUI();
+    syncWiredOutputsWidget(this);
     this.setSize(defaultSize);
+    scheduleAutoH(true);
     return res;
   };
 
   const origConfigure = nodeType.prototype.onConfigure;
   nodeType.prototype.onConfigure = function () {
     const res = origConfigure?.apply(this, arguments);
-    this.color = "#14424d";
-    this.bgcolor = "#161f21";
+    this.color = "#261419";
+    this.bgcolor = "#100f11";
+    bindSubgraphWidgetSync(this, () => {
+      this._cetSyncUI?.();
+      this._cetAutoResize?.update(false);
+    });
     this._cetSyncUI?.();
+    syncWiredOutputsWidget(this);
+    this._cetAutoResize?.update(true);
     return res;
+  };
+
+  const origConn = nodeType.prototype.onConnectionsChange;
+  nodeType.prototype.onConnectionsChange = function () {
+    const res = origConn?.apply(this, arguments);
+    syncWiredOutputsWidget(this);
+    this._cetAutoResize?.update(false);
+    return res;
+  };
+
+  const origRemoved = nodeType.prototype.onRemoved;
+  nodeType.prototype.onRemoved = function () {
+    this._cetAutoResize?.disconnect?.();
+    return origRemoved ? origRemoved.apply(this, arguments) : undefined;
   };
 }
 
@@ -705,7 +940,7 @@ async function queueUpstreamEyeRefresh(node, statusEl) {
 // NODE 1 UI: CinemaEyeGazeTracker
 // ---------------------------------------------------------------------------
 function buildTrackerPanel(node) {
-  const getW = (name) => node.widgets?.find((w) => w.name === name);
+  const getW = (name) => findWidget(node, name);
   const wEngine = getW("engine_mode");
   const wPreset = getW("render_preset");
   const wVae = getW("vae_patch_scale");
@@ -1287,7 +1522,7 @@ function openGazeEditorModal(node, {
   crVerdict.textContent = "READY";
   crTop.append(crLbl, crVerdict);
   const crStats = document.createElement("div");
-  crStats.style.cssText = "font-size:11px; color:#9cc0ca; font-variant-numeric:tabular-nums;";
+  crStats.style.cssText = "font-size:11px; color:#a8979d; font-variant-numeric:tabular-nums;";
   crStats.textContent = "Mean MAE: -- · Max: -- · Fails: 0";
   const crBadChips = document.createElement("div");
   crBadChips.className = "cet-m-chips";
@@ -1327,7 +1562,7 @@ function openGazeEditorModal(node, {
     const ch = 70;
     if (tlCanvas.width !== cw) tlCanvas.width = cw;
     const ctx = tlCanvas.getContext("2d");
-    ctx.fillStyle = "#070b0d";
+    ctx.fillStyle = "#070608";
     ctx.fillRect(0, 0, cw, ch);
 
     const tl = session?.timeline || [];
@@ -1335,7 +1570,7 @@ function openGazeEditorModal(node, {
     const xOf = (i) => (n <= 1 ? cw * 0.5 : (i / (n - 1)) * (cw - 20) + 10);
 
     // Center 0-deg baseline
-    ctx.strokeStyle = "rgba(126,160,170,0.22)";
+    ctx.strokeStyle = "rgba(148, 131, 137, 0.22)";
     ctx.beginPath(); ctx.moveTo(0, ch * 0.5); ctx.lineTo(cw, ch * 0.5); ctx.stroke();
 
     // Blink bars & Critic Fail highlights
@@ -1368,7 +1603,7 @@ function openGazeEditorModal(node, {
       }
       ctx.stroke();
     };
-    drawCurve("yaw", "#2dd4bf", 35);
+    drawCurve("yaw", "#b85364", 35);
     drawCurve("pitch", "#38bdf8", 25);
 
     // Keyframe diamonds
@@ -1402,7 +1637,7 @@ function openGazeEditorModal(node, {
     crBadChips.innerHTML = "";
     const bads = cs.bad_frames || [];
     if (bads.length === 0) {
-      crBadChips.innerHTML = `<span style="font-size:10px;color:#5eead4">All frames within tolerance ✓</span>`;
+      crBadChips.innerHTML = `<span style="font-size:10px;color:#d97b8b">All frames within tolerance ✓</span>`;
     } else {
       bads.slice(0, 18).forEach((bf) => {
         const c = document.createElement("button");
@@ -1620,6 +1855,8 @@ function openGazeEditorModal(node, {
     if (playTimer) clearInterval(playTimer);
     if (tlResizeObs) tlResizeObs.disconnect();
     document.removeEventListener("keydown", onKey);
+    try { viewCanvas.width = 0; viewCanvas.height = 0; } catch {}
+    try { tlCanvas.width = 0; tlCanvas.height = 0; } catch {}
     bg.remove();
     if (commit) {
       setWidgetValue(node, wFrame, curFrame);
@@ -1657,7 +1894,7 @@ function openGazeEditorModal(node, {
 // NODE 2 UI: CinemaEyeGazeEditorAndCritic
 // ---------------------------------------------------------------------------
 function buildEditorCriticPanel(node) {
-  const getW = (name) => node.widgets?.find((w) => w.name === name);
+  const getW = (name) => findWidget(node, name);
   const wFrame = getW("preview_frame_idx");
   const wGYaw = getW("global_yaw_offset_deg");
   const wGPitch = getW("global_pitch_offset_deg");
@@ -1867,9 +2104,9 @@ function buildEditorCriticPanel(node) {
   root.append(c1, c2, c3, advHead, advBody);
 
   const drawPlaceholder = (msg) => {
-    thumbCtx.fillStyle = "#070b0d";
+    thumbCtx.fillStyle = "#070608";
     thumbCtx.fillRect(0, 0, thumbCanvas.width, thumbCanvas.height);
-    thumbCtx.fillStyle = "#567781";
+    thumbCtx.fillStyle = "#75666c";
     thumbCtx.font = "600 11px Inter, sans-serif";
     thumbCtx.textAlign = "center";
     thumbCtx.fillText(msg, thumbCanvas.width / 2, thumbCanvas.height / 2);
@@ -1953,8 +2190,30 @@ function buildEditorCriticPanel(node) {
 // ---------------------------------------------------------------------------
 // Register ComfyUI Extension
 // ---------------------------------------------------------------------------
+const _CET_LAZY_NODES = new Set([
+  "CinemaEyeGazeTracker",
+  "CinemaEyeGazeEditorAndCritic",
+]);
+
 app.registerExtension({
   name: "CinemaEyeTrack.AusBossUI.Suite",
+
+  async setup() {
+    if (app && typeof app.graphToPrompt === "function" && !app._cetWiredOutputsHooked) {
+      app._cetWiredOutputsHooked = true;
+      const origGtp = app.graphToPrompt.bind(app);
+      app.graphToPrompt = async function (...args) {
+        try {
+          const all = app?.graph?._nodes || app?.graph?.nodes || [];
+          for (const n of all) {
+            const t = String(n?.comfyClass || n?.type || "");
+            if (_CET_LAZY_NODES.has(t)) syncWiredOutputsWidget(n);
+          }
+        } catch {}
+        return await origGtp(...args);
+      };
+    }
+  },
 
   async beforeRegisterNodeDef(nodeType, nodeData) {
     if (nodeData.name === "CinemaEyeGazeTracker") {
